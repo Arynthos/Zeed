@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+zeed_env/
+
+# PyInstaller
+build/
+dist/
+*.spec
+
+# Local config
+*.json
