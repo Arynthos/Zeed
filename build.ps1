@@ -10,7 +10,7 @@ Write-Host "=========================================="
 Write-Host "`n[1/3] Generating AI Smart Sort ONNX models..."
 if (-Not (Test-Path "models\clip\bpe_simple_vocab_16e6.txt.gz")) {
     Write-Host "Installing export dependencies (open-clip-torch)..."
-    .\zeed_env\Scripts\python.exe -m pip install open-clip-torch
+    .\zeed_env\Scripts\python.exe -m pip install open-clip-torch onnx onnxscript
     
     Write-Host "Exporting models (will download ~350MB weights once)..."
     .\zeed_env\Scripts\python.exe scripts\export_clip_onnx.py
