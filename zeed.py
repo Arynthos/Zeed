@@ -12,9 +12,16 @@ from PyQt6.QtCore import (
 )
 from PyQt6.QtGui import QKeyEvent, QPixmap, QImageReader
 from PyQt6.QtWidgets import (
-    QApplication, QFileDialog, QHBoxLayout, QLabel, QMainWindow,
+    QApplication, QFileDialog, QHBoxLayout, QLabel, QMainWindow, QMessageBox,
     QPushButton, QSlider, QVBoxLayout, QWidget,
 )
+
+# AI Smart Sort is optional: if its imports fail, the button is disabled.
+try:
+    from ai_sorter_dialog import AISortSetupDialog, AISortProgressDialog
+    _AI_SORT_AVAILABLE = True
+except ImportError:
+    _AI_SORT_AVAILABLE = False
 
 def resource_path(relative_path: str) -> str:
     try:
@@ -135,7 +142,7 @@ class CommitExecutor(QObject):
     def submit(self, item: dict) -> None:
         if item["action"] == "move":
             t = threading.Thread(target=self._do_move,
-                                 args=(item["filepath"],), daemon=True)
+                                 args=(item["filepath"],))  # non-daemon: exit waits for moves
             t.start()
 
     def flush(self, items: list[dict]) -> None:
@@ -265,7 +272,21 @@ class ZeedWindow(QMainWindow):
         self._open_btn = QPushButton("Open Folder…", styleSheet=_BTN_PRIMARY, fixedWidth=220)
         self._open_btn.clicked.connect(self._open_folder)
 
-        for w in (_logo_label, _title, _sub, _instr, self._open_btn):
+        # ── AI Smart Sort button ───────────────────────────────────────────
+        self._ai_sort_btn = QPushButton("🤖  AI Smart Sort…")
+        self._ai_sort_btn.setStyleSheet(_BTN_NEUTRAL)
+        self._ai_sort_btn.setFixedWidth(220)
+        self._ai_sort_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._ai_sort_btn.clicked.connect(self._launch_ai_sort_setup)
+        if not _AI_SORT_AVAILABLE:
+            self._ai_sort_btn.setEnabled(False)
+            self._ai_sort_btn.setToolTip(
+                "ai_sorter_dialog.py could not be imported. "
+                "Make sure onnxruntime is installed."
+            )
+
+        for w in (_logo_label, _title, _sub, _instr,
+                  self._open_btn, self._ai_sort_btn):
             self._start_panel.layout().addWidget(w, alignment=Qt.AlignmentFlag.AlignCenter)
 
         self._confirm_panel = self._make_panel(root)
@@ -333,6 +354,58 @@ class ZeedWindow(QMainWindow):
         if folder:
             self._prepare_confirmation(folder)
 
+    def _launch_ai_sort_setup(self) -> None:
+        """Open the AI Smart Sort setup dialog, then launch the progress dialog."""
+        if not _AI_SORT_AVAILABLE:
+            self._status.setText(
+                "AI Smart Sort is unavailable. Check that onnxruntime is installed."
+            )
+            return
+
+        setup = AISortSetupDialog(self)
+        if setup.exec() != AISortSetupDialog.DialogCode.Accepted:
+            return
+
+        config = setup.get_config()
+
+        # Ask for the source folder
+        folder = QFileDialog.getExistingDirectory(
+            self, "Select Folder to AI-Sort"
+        )
+        if not folder:
+            return
+
+        image_paths = sorted(
+            os.path.join(folder, f)
+            for f in os.listdir(folder)
+            if is_image(f) and os.path.isfile(os.path.join(folder, f))
+        )
+
+        if not image_paths:
+            self._status.setText(f"No supported images found in: {folder}")
+            return
+
+        if QMessageBox.question(
+            self, "AI Smart Sort",
+            f"Move {len(image_paths)} images into AI_Sorted/ subfolders. "
+            "You can undo from the summary screen.",
+        ) != QMessageBox.StandardButton.Yes:
+            return
+
+        config["source_folder"] = folder
+        config["image_paths"]   = image_paths
+
+        self._status.setText(
+            f"AI Sort: {len(image_paths)} images queued from {folder}"
+        )
+
+        progress_dlg = AISortProgressDialog(config, self)
+        progress_dlg.exec()  # modal — blocks until done/cancelled
+
+        self._status.setText(
+            f"AI Sort complete. Output in: {os.path.join(folder, 'AI_Sorted')}"
+        )
+
     def _prepare_confirmation(self, folder: str) -> None:
         sort_dir = os.path.join(folder, SORT_FOLDER)
         files = sorted(
@@ -372,7 +445,6 @@ class ZeedWindow(QMainWindow):
         self._loader_thread = QThread()
         self._loader.moveToThread(self._loader_thread)
         self._loader_thread.started.connect(self._loader.run)
-        self._loader.pixmap_ready.connect(self._on_pixmap_ready, Qt.ConnectionType.QueuedConnection)
         self._loader_thread.start()
 
         QTimer.singleShot(120, self._display_next_from_lookahead)
@@ -401,9 +473,6 @@ class ZeedWindow(QMainWindow):
             f"Buffer: {len(self._commit_queue)}  |  ← Sort  → Skip  ↑ Undo"
         )
 
-    @pyqtSlot()
-    def _on_pixmap_ready(self) -> None:
-        pass
 
     def _enqueue_decision(self, filepath: str, action: str) -> None:
         self._commit_queue.append({"filepath": filepath, "action": action})
@@ -462,7 +531,7 @@ class ZeedWindow(QMainWindow):
         self._done = True
         remaining = list(self._commit_queue)
         self._commit_queue.clear()
-        threading.Thread(target=self._executor.flush, args=(remaining,), daemon=True).start()
+        threading.Thread(target=self._executor.flush, args=(remaining,)).start()
         self._show_done_screen(self._sorted_count)
 
     def closeEvent(self, event) -> None:
