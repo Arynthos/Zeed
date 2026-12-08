@@ -24,7 +24,7 @@ Measured on an Intel Core i9-14900HX, 16 GB RAM, Windows 11, **CPU only** (no GP
 | AI Smart Sort: 60 images | 7.1 s total |
 | AI Smart Sort: model load | 0.7–1.2 s, once per run |
 | Extrapolated | about 1,000 photos in roughly 2 minutes (1,000 ÷ 8.5/s), not measured directly |
-| Footprint | ~1,600 lines of Python (app + AI sorter + dialogs); 585 MB single-file exe, of which 580 MB is the bundled CLIP ViT-B/32 weights |
+| Footprint | ~1,600 lines of Python (app + AI sorter + dialogs); 585 MiB (614 MB) single-file exe, which bundles the ~580 MiB CLIP ViT-B/32 weights |
 
 Notes:
 
