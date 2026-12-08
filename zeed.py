@@ -15,7 +15,7 @@ from PyQt6.QtCore import (
     QMutex, QMutexLocker, QObject, QSize, Qt, QThread, QTimer,
     pyqtSignal, pyqtSlot,
 )
-from PyQt6.QtGui import QKeyEvent, QPixmap, QImageReader
+from PyQt6.QtGui import QColor, QImageReader, QKeyEvent, QPalette, QPixmap
 from PyQt6.QtWidgets import (
     QApplication, QFileDialog, QHBoxLayout, QLabel, QMainWindow, QMessageBox,
     QPushButton, QSlider, QVBoxLayout, QWidget,
@@ -171,12 +171,19 @@ class CommitExecutor(QObject):
 # UI Components
 # ------------------------------------------------------------------------------
 _BTN_BASE = (
-    "QPushButton{color:#fff;font-size:15px;border:none;"
-    "border-radius:4px;padding:10px 28px;}"
+    "QPushButton{color:#fff;font-size:13px;border:1px solid transparent;"
+    "border-radius:3px;padding:7px 18px;}"
 )
-_BTN_PRIMARY  = _BTN_BASE + "QPushButton{background:#2a7ae2;}QPushButton:hover{background:#1a5cbf;}"
+_BTN_PRIMARY  = _BTN_BASE + "QPushButton{background:#4a78c2;}QPushButton:hover{background:#3d65a6;}"
 _BTN_DANGER   = _BTN_BASE + "QPushButton{background:#c0392b;}QPushButton:hover{background:#96281b;}"
-_BTN_NEUTRAL  = _BTN_BASE + "QPushButton{background:#444;}QPushButton:hover{background:#333;}"
+_BTN_NEUTRAL  = _BTN_BASE + "QPushButton{background:#242424;border-color:#3a3a3a;}QPushButton:hover{background:#2e2e2e;}"
+
+def _btn(text: str, style: str, width: int) -> QPushButton:
+    b = QPushButton(text)
+    b.setStyleSheet(style)
+    b.setFixedWidth(width)
+    b.setCursor(Qt.CursorShape.PointingHandCursor)
+    return b
 
 class ZeedWindow(QMainWindow):
     def __init__(self) -> None:
@@ -214,17 +221,18 @@ class ZeedWindow(QMainWindow):
         root.addWidget(self._image_label, stretch=1)
 
         bottom_container = QWidget()
-        bottom_container.setStyleSheet("background:#1a1a1a;")
+        bottom_container.setStyleSheet("background:#1b1b1b;")
         bottom_vbox = QVBoxLayout(bottom_container)
         bottom_vbox.setContentsMargins(0, 0, 0, 0)
         bottom_vbox.setSpacing(0)
 
         _settings_row = QWidget()
-        _settings_row.setStyleSheet("background:#141414;border-top:1px solid #2a2a2a;")
+        _settings_row.setObjectName("settingsRow")
+        _settings_row.setStyleSheet("QWidget#settingsRow{background:#1b1b1b;border-top:1px solid #333;}")
         _settings_layout = QHBoxLayout(_settings_row)
         _settings_layout.setContentsMargins(12, 5, 12, 5)
 
-        _settings_layout.addWidget(QLabel("Hold Speed (img/sec):", styleSheet="color:#888;font-size:12px;"))
+        _settings_layout.addWidget(QLabel("Speed (images/sec)", styleSheet="color:#888;font-size:12px;"))
 
         self._speed_slider = QSlider(Qt.Orientation.Horizontal)
         self._speed_slider.setRange(1, 30)
@@ -233,8 +241,8 @@ class ZeedWindow(QMainWindow):
         self._speed_slider.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._speed_slider.setStyleSheet("""
             QSlider::groove:horizontal { height:4px; background:#333; border-radius:2px; }
-            QSlider::handle:horizontal { width:14px; height:14px; margin:-5px 0; background:#2a7ae2; border-radius:7px; }
-            QSlider::sub-page:horizontal { background:#2a7ae2; border-radius:2px; }
+            QSlider::handle:horizontal { width:14px; height:14px; margin:-5px 0; background:#dcdcdc; border-radius:7px; }
+            QSlider::sub-page:horizontal { background:#4a78c2; border-radius:2px; }
         """)
         self._speed_slider.valueChanged.connect(self._update_speed_from_slider)
         _settings_layout.addWidget(self._speed_slider)
@@ -251,11 +259,11 @@ class ZeedWindow(QMainWindow):
         self._status = QLabel(styleSheet="color:#ccc;padding:6px 12px;font-size:13px;")
         _status_bar_layout.addWidget(self._status, stretch=1)
 
-        self._end_here_btn = QPushButton("End Here")
+        self._end_here_btn = QPushButton("End here")
         self._end_here_btn.setStyleSheet(
-            "QPushButton{background:#5a3a1a;color:#e8a96e;font-size:12px;"
-            "border:none;border-left:1px solid #333;padding:6px 16px;}"
-            "QPushButton:hover{background:#7a4e24;color:#fff;}")
+            "QPushButton{background:#242424;color:#bbb;font-size:12px;"
+            "border:none;border-left:1px solid #3a3a3a;padding:6px 16px;}"
+            "QPushButton:hover{background:#2e2e2e;color:#fff;}")
         self._end_here_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._end_here_btn.clicked.connect(self._finish)
         self._end_here_btn.hide()
@@ -266,22 +274,19 @@ class ZeedWindow(QMainWindow):
 
         self._start_panel = self._make_panel(root)
         _logo_label = QLabel(alignment=Qt.AlignmentFlag.AlignCenter)
-        _logo_pixmap = QPixmap(resource_path("icon.png")).scaled(128, 128, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        _logo_pixmap = QPixmap(resource_path("icon.png")).scaled(96, 96, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
         _logo_label.setPixmap(_logo_pixmap)
 
-        _title = QLabel("Welcome to Zeed", styleSheet="font-size:42px;font-weight:bold;color:#fff;")
-        _sub = QLabel("A lightning-fast image sorter", styleSheet="font-size:16px;color:#888;margin-bottom:15px;")
-        _instr = QLabel("<b>←</b> Sort (Move)  |  <b>→</b> Skip (Ignore)  |  <b>↑</b> Undo")
-        _instr.setStyleSheet("font-size:14px; color:#bbb; background:#1a1a1a; padding:18px 24px; border-radius:8px; margin-bottom:24px;")
+        _title = QLabel("Zeed", styleSheet="font-size:26px;font-weight:600;color:#e6e6e6;")
+        _sub = QLabel("Image sorter", styleSheet="font-size:13px;color:#8c8c8c;margin-bottom:12px;")
+        _instr = QLabel("Left arrow: sort      Right arrow: skip      Up arrow: undo")
+        _instr.setStyleSheet("font-size:13px; color:#8c8c8c; margin-bottom:20px;")
         
-        self._open_btn = QPushButton("Open Folder…", styleSheet=_BTN_PRIMARY, fixedWidth=220)
+        self._open_btn = _btn("Open folder…", _BTN_PRIMARY, 200)
         self._open_btn.clicked.connect(self._open_folder)
 
         # ── AI Smart Sort button ───────────────────────────────────────────
-        self._ai_sort_btn = QPushButton("🤖  AI Smart Sort…")
-        self._ai_sort_btn.setStyleSheet(_BTN_NEUTRAL)
-        self._ai_sort_btn.setFixedWidth(220)
-        self._ai_sort_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._ai_sort_btn = _btn("AI Smart Sort…", _BTN_NEUTRAL, 200)
         self._ai_sort_btn.clicked.connect(self._launch_ai_sort_setup)
         if not _AI_SORT_AVAILABLE:
             self._ai_sort_btn.setEnabled(False)
@@ -295,21 +300,21 @@ class ZeedWindow(QMainWindow):
             self._start_panel.layout().addWidget(w, alignment=Qt.AlignmentFlag.AlignCenter)
 
         self._confirm_panel = self._make_panel(root)
-        self._confirm_path_label = QLabel(alignment=Qt.AlignmentFlag.AlignCenter, wordWrap=True, styleSheet="font-size:15px;color:#aaa;")
-        self._confirm_count_label = QLabel(alignment=Qt.AlignmentFlag.AlignCenter, styleSheet="font-size:18px;color:#ccc;margin-bottom:20px;")
+        self._confirm_path_label = QLabel(alignment=Qt.AlignmentFlag.AlignCenter, wordWrap=True, styleSheet="font-size:13px;color:#8c8c8c;")
+        self._confirm_count_label = QLabel(alignment=Qt.AlignmentFlag.AlignCenter, styleSheet="font-size:15px;color:#dcdcdc;margin-bottom:16px;")
         
-        self._begin_btn = QPushButton("Begin Session  →", styleSheet=_BTN_PRIMARY, fixedWidth=220)
+        self._begin_btn = _btn("Begin", _BTN_PRIMARY, 200)
         self._begin_btn.clicked.connect(self._confirm_begin)
         
-        _cancel_btn = QPushButton("Change Folder", styleSheet=_BTN_NEUTRAL, fixedWidth=220)
+        _cancel_btn = _btn("Change folder", _BTN_NEUTRAL, 200)
         _cancel_btn.clicked.connect(self._show_start_screen)
 
         for w in (self._confirm_path_label, self._confirm_count_label, self._begin_btn, _cancel_btn):
             self._confirm_panel.layout().addWidget(w, alignment=Qt.AlignmentFlag.AlignCenter)
 
         self._done_panel = self._make_panel(root)
-        self._done_summary = QLabel(alignment=Qt.AlignmentFlag.AlignCenter, styleSheet="font-size:15px;color:#aaa;margin-bottom:28px;")
-        _another_btn = QPushButton("Process Another Folder", styleSheet=_BTN_PRIMARY, fixedWidth=240)
+        self._done_summary = QLabel(alignment=Qt.AlignmentFlag.AlignCenter, styleSheet="font-size:14px;color:#aaa;margin-bottom:20px;")
+        _another_btn = _btn("Open another folder", _BTN_PRIMARY, 200)
         _another_btn.clicked.connect(self._open_folder)
         
         for w in (self._done_summary, _another_btn):
@@ -318,11 +323,11 @@ class ZeedWindow(QMainWindow):
     @staticmethod
     def _make_panel(parent_layout: QVBoxLayout) -> QWidget:
         panel = QWidget()
-        panel.setStyleSheet("background:#111;")
+        panel.setStyleSheet("background:#1b1b1b;")
         vbox = QVBoxLayout(panel)
         vbox.setAlignment(Qt.AlignmentFlag.AlignCenter)
         vbox.setSpacing(8)
-        parent_layout.addWidget(panel, stretch=1)
+        parent_layout.insertWidget(parent_layout.count() - 1, panel, stretch=1)  # above the bottom bar
         panel.hide()
         return panel
 
@@ -554,6 +559,9 @@ class ZeedWindow(QMainWindow):
 def main() -> None:
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
+    pal = app.palette()
+    pal.setColor(QPalette.ColorRole.Highlight, QColor("#4a78c2"))
+    app.setPalette(pal)
     app.setStyleSheet("QMainWindow { background: #111; } QLabel { color: #eee; }")
     win = ZeedWindow()
     win.resize(1280, 960)

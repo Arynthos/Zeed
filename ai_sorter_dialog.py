@@ -37,112 +37,56 @@ from PyQt6.QtWidgets import (
 )
 
 from ai_sorter import (
-    AI_SORT_FOLDER, DEFAULT_THRESHOLD, OTHERS_LABEL, PEOPLE_LABEL,
+    AI_SORT_FOLDER, DEFAULT_THRESHOLD, OTHERS_LABEL, PEOPLE_LABEL, RARE_SUBFOLDER,
     ClassifierWorker, models_available, undo_moves,
 )
 
 # ──────────────────────────────────────────────────────────────────────────────
-# Shared style tokens
+# Shared style: flat, low-contrast, one accent colour
 # ──────────────────────────────────────────────────────────────────────────────
-_DARK_BG      = "#111111"
-_CARD_BG      = "#1a1a1a"
-_BORDER       = "#2a2a2a"
-_TEXT         = "#eeeeee"
-_MUTED        = "#888888"
-_ACCENT       = "#2a7ae2"
-_ACCENT_HOVER = "#1a5cbf"
-_SUCCESS      = "#27ae60"
-_DANGER       = "#c0392b"
-_DANGER_HOVER = "#96281b"
-_WARN         = "#e67e22"
+_BG     = "#1b1b1b"
+_FIELD  = "#242424"
+_BORDER = "#3a3a3a"
+_TEXT   = "#dcdcdc"
+_MUTED  = "#8c8c8c"
+_ACCENT = "#4a78c2"
+_WARN   = "#c9954a"
+_ERROR  = "#d0605a"
 
 _DIALOG_STYLE = f"""
-    QDialog {{
-        background: {_DARK_BG};
-        color: {_TEXT};
-    }}
-    QLabel {{
-        color: {_TEXT};
-    }}
-    QListWidget {{
-        background: {_CARD_BG};
-        border: 1px solid {_BORDER};
-        border-radius: 6px;
-        color: {_TEXT};
-        font-size: 14px;
-        padding: 4px;
-    }}
-    QListWidget::item {{
-        padding: 6px 8px;
-        border-radius: 4px;
-    }}
-    QListWidget::item:selected {{
-        background: {_ACCENT};
-        color: #fff;
-    }}
-    QListWidget::item:hover:!selected {{
-        background: #222;
-    }}
-    QSlider::groove:horizontal {{
-        height: 4px; background: #333; border-radius: 2px;
-    }}
-    QSlider::handle:horizontal {{
-        width: 16px; height: 16px; margin: -6px 0;
-        background: {_ACCENT}; border-radius: 8px;
-    }}
-    QSlider::sub-page:horizontal {{
-        background: {_ACCENT}; border-radius: 2px;
-    }}
-    QCheckBox {{
-        color: {_TEXT}; font-size: 13px; spacing: 8px;
-    }}
-    QCheckBox::indicator {{
-        width: 18px; height: 18px; border-radius: 4px;
-        border: 2px solid {_BORDER}; background: {_CARD_BG};
-    }}
-    QCheckBox::indicator:checked {{
-        background: {_ACCENT}; border-color: {_ACCENT};
-    }}
-    QSpinBox {{
-        background: {_CARD_BG}; color: {_TEXT};
-        border: 1px solid {_BORDER}; border-radius: 4px;
-        padding: 4px 8px; font-size: 13px;
-    }}
-    QProgressBar {{
-        background: {_CARD_BG}; border: 1px solid {_BORDER};
-        border-radius: 6px; text-align: center;
-        color: {_TEXT}; font-size: 12px;
-    }}
-    QProgressBar::chunk {{
-        background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
-            stop:0 {_ACCENT}, stop:1 #4aa3f5);
-        border-radius: 5px;
-    }}
-    QTableWidget {{
-        background: {_CARD_BG}; color: {_TEXT};
-        border: 1px solid {_BORDER}; border-radius: 6px;
+    QDialog {{ background: {_BG}; }}
+    QLabel {{ color: {_TEXT}; }}
+    QListWidget, QTableWidget {{
+        background: {_FIELD}; color: {_TEXT};
+        border: 1px solid {_BORDER}; border-radius: 3px;
         gridline-color: {_BORDER};
     }}
+    QListWidget::item {{ padding: 4px 8px; }}
+    QListWidget::item:selected {{ background: {_ACCENT}; color: #fff; }}
     QHeaderView::section {{
-        background: #222; color: {_MUTED};
-        border: none; padding: 6px 10px; font-size: 12px;
+        background: {_FIELD}; color: {_MUTED};
+        border: none; border-bottom: 1px solid {_BORDER}; padding: 4px 8px;
     }}
-    QScrollBar:vertical {{
-        background: {_CARD_BG}; width: 8px;
+    QSlider::groove:horizontal {{ height: 3px; background: {_BORDER}; }}
+    QSlider::sub-page:horizontal {{ background: {_ACCENT}; }}
+    QSlider::handle:horizontal {{
+        width: 12px; height: 12px; margin: -5px 0;
+        background: {_TEXT}; border-radius: 6px;
     }}
-    QScrollBar::handle:vertical {{
-        background: #444; border-radius: 4px; min-height: 20px;
-    }}
+    QProgressBar {{ background: {_BORDER}; border: none; }}
+    QProgressBar::chunk {{ background: {_ACCENT}; }}
 """
 
 
-def _btn(text: str, color: str, hover: str, parent=None) -> QPushButton:
+def _btn(text: str, primary: bool = False, parent=None) -> QPushButton:
     b = QPushButton(text, parent)
+    bg, hover = (_ACCENT, "#3d65a6") if primary else (_FIELD, "#2e2e2e")
+    border = _ACCENT if primary else _BORDER
     b.setStyleSheet(
-        f"QPushButton{{background:{color};color:#fff;border:none;"
-        f"border-radius:5px;padding:9px 22px;font-size:13px;font-weight:600;}}"
+        f"QPushButton{{background:{bg};color:#fff;border:1px solid {border};"
+        f"border-radius:3px;padding:6px 16px;font-size:13px;}}"
         f"QPushButton:hover{{background:{hover};}}"
-        f"QPushButton:disabled{{background:#333;color:#666;}}"
+        f"QPushButton:disabled{{color:#666;border-color:#2a2a2a;}}"
     )
     b.setCursor(Qt.CursorShape.PointingHandCursor)
     return b
@@ -150,23 +94,17 @@ def _btn(text: str, color: str, hover: str, parent=None) -> QPushButton:
 
 def _section_label(text: str) -> QLabel:
     lbl = QLabel(text)
-    lbl.setStyleSheet(
-        f"color:{_MUTED};font-size:11px;font-weight:700;"
-        f"text-transform:uppercase;letter-spacing:1px;margin-top:10px;"
-    )
+    lbl.setStyleSheet(f"color:{_MUTED};font-size:12px;margin-top:8px;")
     return lbl
 
 
-def _card(layout_cls=QVBoxLayout) -> tuple[QFrame, QVBoxLayout | QHBoxLayout]:
-    frame = QFrame()
-    frame.setStyleSheet(
-        f"QFrame{{background:{_CARD_BG};border:1px solid {_BORDER};"
-        f"border-radius:8px;padding:12px;}}"
-    )
-    lay = layout_cls(frame)
-    lay.setContentsMargins(14, 12, 14, 12)
+def _card(layout_cls=QVBoxLayout) -> tuple[QWidget, QVBoxLayout | QHBoxLayout]:
+    """Plain grouping container (no frame): spacing only."""
+    w = QWidget()
+    lay = layout_cls(w)
+    lay.setContentsMargins(0, 0, 0, 0)
     lay.setSpacing(8)
-    return frame, lay
+    return w, lay
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -194,8 +132,8 @@ class AISortSetupDialog(QDialog):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("AI Smart Sort — Setup")
-        self.setMinimumSize(560, 680)
+        self.setWindowTitle("AI Smart Sort")
+        self.setMinimumSize(480, 560)
         self.setStyleSheet(_DIALOG_STYLE)
         self._build_ui()
 
@@ -203,36 +141,24 @@ class AISortSetupDialog(QDialog):
 
     def _build_ui(self):
         root = QVBoxLayout(self)
-        root.setContentsMargins(20, 20, 20, 20)
-        root.setSpacing(12)
-
-        # Header
-        hdr = QLabel("🤖  AI Smart Sort")
-        hdr.setStyleSheet("font-size:22px;font-weight:700;color:#fff;margin-bottom:4px;")
-        root.addWidget(hdr)
+        root.setContentsMargins(20, 18, 20, 18)
+        root.setSpacing(10)
 
         sub = QLabel(
-            "Configure categories and thresholds. Images will be moved to "
-            f"<b>{AI_SORT_FOLDER}/&lt;Label&gt;/</b> inside your chosen folder."
+            "Sort images into folders by what they show. Files are moved to "
+            f"{AI_SORT_FOLDER}/&lt;category&gt;/ inside the folder you choose."
         )
         sub.setStyleSheet(f"color:{_MUTED};font-size:13px;")
         sub.setWordWrap(True)
         root.addWidget(sub)
 
-        # Model status banner
         if not models_available():
-            warn_frame, warn_lay = _card(QHBoxLayout)
-            warn_ico = QLabel("⚠️")
-            warn_ico.setStyleSheet("font-size:18px;")
-            warn_txt = QLabel(
-                "<b>ONNX model files not found.</b><br>"
-                "Run <code>python scripts/export_clip_onnx.py</code> once to generate them."
+            warn = QLabel(
+                "Model files not found. Run python scripts/export_clip_onnx.py once to create them."
             )
-            warn_txt.setStyleSheet(f"color:{_WARN};font-size:12px;")
-            warn_txt.setWordWrap(True)
-            warn_lay.addWidget(warn_ico)
-            warn_lay.addWidget(warn_txt, stretch=1)
-            root.addWidget(warn_frame)
+            warn.setStyleSheet(f"color:{_WARN};font-size:12px;")
+            warn.setWordWrap(True)
+            root.addWidget(warn)
 
         sep = QFrame()
         sep.setFrameShape(QFrame.Shape.HLine)
@@ -240,20 +166,20 @@ class AISortSetupDialog(QDialog):
         root.addWidget(sep)
 
         # ── Labels section ────────────────────────────────────────────────────
-        root.addWidget(_section_label("Target Categories"))
+        root.addWidget(_section_label("Categories"))
 
         label_card, label_lay = _card()
         self._label_list = QListWidget()
-        self._label_list.setMaximumHeight(220)
+        self._label_list.setMinimumHeight(140)
         for lbl in _DEFAULT_LABELS:
             self._label_list.addItem(lbl)
         label_lay.addWidget(self._label_list)
 
         btn_row = QHBoxLayout()
         btn_row.setSpacing(8)
-        add_btn  = _btn("＋ Add",    _ACCENT,  _ACCENT_HOVER)
-        edit_btn = _btn("✏ Edit",   "#444",   "#555")
-        del_btn  = _btn("✕ Remove", _DANGER,  _DANGER_HOVER)
+        add_btn  = _btn("Add")
+        edit_btn = _btn("Edit")
+        del_btn  = _btn("Remove")
         add_btn.clicked.connect(self._add_label)
         edit_btn.clicked.connect(self._edit_label)
         del_btn.clicked.connect(self._remove_label)
@@ -265,11 +191,10 @@ class AISortSetupDialog(QDialog):
         root.addWidget(label_card)
 
         # ── Confidence threshold ──────────────────────────────────────────────
-        root.addWidget(_section_label("Confidence Threshold"))
+        root.addWidget(_section_label("Confidence threshold"))
 
         thresh_card, thresh_lay = _card(QHBoxLayout)
-        thresh_card.setMaximumHeight(70)
-        thresh_lbl = QLabel("Low")
+        thresh_lbl = QLabel("Loose")
         thresh_lbl.setStyleSheet(f"color:{_MUTED};font-size:12px;")
         self._thresh_slider = QSlider(Qt.Orientation.Horizontal)
         self._thresh_slider.setRange(10, 90)
@@ -277,47 +202,43 @@ class AISortSetupDialog(QDialog):
         self._thresh_slider.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._thresh_val_lbl = QLabel(f"{DEFAULT_THRESHOLD:.2f}")
         self._thresh_val_lbl.setStyleSheet(
-            f"color:{_ACCENT};font-size:15px;font-weight:700;min-width:42px;"
+            f"color:{_TEXT};font-size:13px;min-width:36px;"
         )
-        thresh_hi = QLabel("High")
+        thresh_hi = QLabel("Strict")
         thresh_hi.setStyleSheet(f"color:{_MUTED};font-size:12px;")
         self._thresh_slider.valueChanged.connect(self._on_thresh_changed)
         thresh_lay.addWidget(thresh_lbl)
         thresh_lay.addWidget(self._thresh_slider, stretch=1)
         thresh_lay.addWidget(thresh_hi)
-        thresh_lay.addSpacing(12)
         thresh_lay.addWidget(self._thresh_val_lbl)
         root.addWidget(thresh_card)
 
         # ── Others bucket ─────────────────────────────────────────────────────
-        root.addWidget(_section_label("Unclassified Images"))
+        root.addWidget(_section_label("Low-confidence images"))
 
         others_card, others_lay = _card()
         self._others_check = QCheckBox(
-            f'Enable "{OTHERS_LABEL}" fallback bucket for low-confidence images'
+            f'Put them in an "{OTHERS_LABEL}" folder (otherwise they stay where they are)'
         )
         self._others_check.setChecked(True)
         others_lay.addWidget(self._others_check)
         root.addWidget(others_card)
 
         # ── People sub-bucket ─────────────────────────────────────────────────
-        root.addWidget(_section_label(f'"{PEOPLE_LABEL}" Sub-Bucket'))
+        root.addWidget(_section_label(f'"{PEOPLE_LABEL}" folder'))
 
         people_card, people_lay = _card(QHBoxLayout)
-        people_card.setMaximumHeight(70)
         people_desc = QLabel(
-            f"Move all <b>{PEOPLE_LABEL}</b> images to "
-            f"<b>Rare_or_Single_Person/</b> subfolder if total count ≤"
+            f"Group them into {RARE_SUBFOLDER}/ if there are no more than"
         )
         people_desc.setStyleSheet(f"color:{_TEXT};font-size:13px;")
-        people_desc.setWordWrap(False)
+        people_desc.setWordWrap(True)
         self._people_spin = QSpinBox()
         self._people_spin.setRange(1, 9999)
         self._people_spin.setValue(5)
         self._people_spin.setFixedWidth(70)
-        people_lay.addWidget(people_desc)
+        people_lay.addWidget(people_desc, stretch=1)
         people_lay.addWidget(self._people_spin)
-        people_lay.addStretch()
         root.addWidget(people_card)
 
         root.addStretch()
@@ -330,9 +251,9 @@ class AISortSetupDialog(QDialog):
 
         action_row = QHBoxLayout()
         action_row.setSpacing(10)
-        cancel_btn = _btn("Cancel", "#333", "#444")
+        cancel_btn = _btn("Cancel")
         cancel_btn.clicked.connect(self.reject)
-        self._begin_btn = _btn("Begin AI Sort  →", _ACCENT, _ACCENT_HOVER)
+        self._begin_btn = _btn("Start", primary=True)
         self._begin_btn.clicked.connect(self._on_begin)
         if not models_available():
             self._begin_btn.setEnabled(False)
@@ -424,8 +345,8 @@ class AISortProgressDialog(QDialog):
 
     def __init__(self, config: dict, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("AI Smart Sort — Running")
-        self.setMinimumSize(580, 460)
+        self.setWindowTitle("AI Smart Sort")
+        self.setMinimumSize(520, 420)
         self.setStyleSheet(_DIALOG_STYLE)
         self.setWindowFlags(
             self.windowFlags() & ~Qt.WindowType.WindowContextHelpButtonHint
@@ -447,18 +368,19 @@ class AISortProgressDialog(QDialog):
 
     def _build_ui(self):
         root = QVBoxLayout(self)
-        root.setContentsMargins(24, 20, 24, 20)
-        root.setSpacing(14)
+        root.setContentsMargins(20, 18, 20, 18)
+        root.setSpacing(10)
 
-        hdr = QLabel("🤖  AI Smart Sort — Processing")
-        hdr.setStyleSheet("font-size:18px;font-weight:700;color:#fff;")
+        hdr = QLabel("Sorting images")
+        hdr.setStyleSheet("font-size:15px;font-weight:600;")
         root.addWidget(hdr)
 
         # Progress bar
         self._progress_bar = QProgressBar()
         self._progress_bar.setRange(0, self._total)
         self._progress_bar.setValue(0)
-        self._progress_bar.setFixedHeight(22)
+        self._progress_bar.setTextVisible(False)
+        self._progress_bar.setFixedHeight(4)
         root.addWidget(self._progress_bar)
 
         # Counter label
@@ -466,46 +388,20 @@ class AISortProgressDialog(QDialog):
         self._counter_lbl.setStyleSheet(f"color:{_MUTED};font-size:12px;")
         root.addWidget(self._counter_lbl)
 
-        sep = QFrame()
-        sep.setFrameShape(QFrame.Shape.HLine)
-        sep.setStyleSheet(f"color:{_BORDER};")
-        root.addWidget(sep)
-
-        # Current image info
         info_card, info_lay = _card()
-        fi_row = QHBoxLayout()
-        fi_lbl = QLabel("File:")
-        fi_lbl.setStyleSheet(f"color:{_MUTED};font-size:12px;min-width:50px;")
         self._file_lbl = QLabel("—")
-        self._file_lbl.setStyleSheet(f"color:{_TEXT};font-size:12px;")
+        self._file_lbl.setStyleSheet(f"color:{_TEXT};font-size:13px;")
         self._file_lbl.setWordWrap(True)
-        fi_row.addWidget(fi_lbl)
-        fi_row.addWidget(self._file_lbl, stretch=1)
-        info_lay.addLayout(fi_row)
-
-        lbl_row = QHBoxLayout()
-        lbl_head = QLabel("Label:")
-        lbl_head.setStyleSheet(f"color:{_MUTED};font-size:12px;min-width:50px;")
         self._label_badge = QLabel("—")
-        self._label_badge.setStyleSheet(
-            f"color:#fff;background:{_ACCENT};border-radius:4px;"
-            f"padding:2px 10px;font-size:12px;font-weight:600;"
-        )
-        lbl_row.addWidget(lbl_head)
-        lbl_row.addWidget(self._label_badge)
-        lbl_row.addStretch()
-        info_lay.addLayout(lbl_row)
+        self._label_badge.setStyleSheet(f"color:{_MUTED};font-size:12px;")
+        info_lay.addWidget(self._file_lbl)
+        info_lay.addWidget(self._label_badge)
         root.addWidget(info_card)
 
         # Log area (recent N predictions)
-        root.addWidget(_section_label("Recent Classifications"))
+        root.addWidget(_section_label("Recent"))
         self._log_list = QListWidget()
         self._log_list.setMaximumHeight(140)
-        self._log_list.setStyleSheet(
-            f"QListWidget{{background:{_CARD_BG};border:1px solid {_BORDER};"
-            f"border-radius:6px;color:{_TEXT};font-size:12px;}}"
-            f"QListWidget::item{{padding:3px 8px;}}"
-        )
         root.addWidget(self._log_list)
 
         root.addStretch()
@@ -519,9 +415,9 @@ class AISortProgressDialog(QDialog):
         # Control buttons
         ctrl_row = QHBoxLayout()
         ctrl_row.setSpacing(10)
-        self._pause_btn = _btn("⏸  Pause", "#444", "#555")
+        self._pause_btn = _btn("Pause")
         self._pause_btn.clicked.connect(self._toggle_pause)
-        self._cancel_btn = _btn("✕  Cancel", _DANGER, _DANGER_HOVER)
+        self._cancel_btn = _btn("Cancel")
         self._cancel_btn.clicked.connect(self._on_cancel)
         ctrl_row.addStretch()
         ctrl_row.addWidget(self._pause_btn)
@@ -552,21 +448,14 @@ class AISortProgressDialog(QDialog):
         self._counter_lbl.setText(f"{done} / {total}")
         self._file_lbl.setText(os.path.basename(path))
 
-        # Update label badge colour
-        if label.lower().startswith("error"):
-            badge_color = _DANGER
-        elif label == OTHERS_LABEL or label.startswith("Skipped"):
-            badge_color = "#555"
-        else:
-            badge_color = _SUCCESS
         self._label_badge.setText(label)
+        err = label.lower().startswith("error")
         self._label_badge.setStyleSheet(
-            f"color:#fff;background:{badge_color};border-radius:4px;"
-            f"padding:2px 10px;font-size:12px;font-weight:600;"
+            f"color:{_ERROR if err else _MUTED};font-size:12px;"
         )
 
         # Append to log
-        log_text = f"{os.path.basename(path)}  →  {label}"
+        log_text = f"{os.path.basename(path)}: {label}"
         self._log_list.insertItem(0, log_text)
         if self._log_list.count() > 50:
             self._log_list.takeItem(self._log_list.count() - 1)
@@ -583,8 +472,8 @@ class AISortProgressDialog(QDialog):
 
     @pyqtSlot(str)
     def _on_error(self, message: str):
-        self._status_lbl.setText(f"⚠ {message}")
-        self._status_lbl.setStyleSheet(f"color:{_WARN};font-size:12px;")
+        self._status_lbl.setText(message)
+        self._status_lbl.setStyleSheet(f"color:{_ERROR};font-size:12px;")
 
     # ── Controls ──────────────────────────────────────────────────────────────
 
@@ -593,12 +482,12 @@ class AISortProgressDialog(QDialog):
             return
         if self._is_paused:
             self._worker.resume()
-            self._pause_btn.setText("⏸  Pause")
+            self._pause_btn.setText("Pause")
             self._is_paused = False
             self._status_lbl.setText("Resumed.")
         else:
             self._worker.pause()
-            self._pause_btn.setText("▶  Resume")
+            self._pause_btn.setText("Resume")
             self._is_paused = True
             self._status_lbl.setText("Pausing after current image…")
 
@@ -633,23 +522,23 @@ class AISortProgressDialog(QDialog):
         self._worker.moves.clear()
         self._undo_btn.setEnabled(False)
         self._status_lbl.setText(f"Undone: {n} images moved back.")
-        self._status_lbl.setStyleSheet(f"color:{_WARN};font-size:13px;font-weight:600;")
+        self._status_lbl.setStyleSheet(f"color:{_WARN};font-size:13px;")
 
     # ── Summary screen ────────────────────────────────────────────────────────
 
     def _show_summary(self, summary: dict):
         """Replace progress UI with a completion summary."""
-        self.setWindowTitle("AI Smart Sort — Complete")
+        self.setWindowTitle("AI Smart Sort")
 
         # Clear and rebuild layout
         # We rebuild by hiding progress widgets and appending summary
         self._pause_btn.hide()
         self._cancel_btn.hide()
         self._status_lbl.setText(
-            f"✓ Done! {sum(summary.values())} images sorted into "
+            f"Done. {sum(summary.values())} images sorted into "
             f"{len(summary)} categories."
         )
-        self._status_lbl.setStyleSheet(f"color:{_SUCCESS};font-size:13px;font-weight:600;")
+        self._status_lbl.setStyleSheet(f"color:{_TEXT};font-size:13px;")
 
         # Build summary table
         table = QTableWidget(len(summary), 2)
@@ -659,12 +548,6 @@ class AISortProgressDialog(QDialog):
         table.verticalHeader().setVisible(False)
         table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         table.setSelectionMode(QTableWidget.SelectionMode.NoSelection)
-        table.setStyleSheet(
-            f"QTableWidget{{background:{_CARD_BG};color:{_TEXT};"
-            f"border:1px solid {_BORDER};border-radius:6px;gridline-color:{_BORDER};}}"
-            f"QHeaderView::section{{background:#222;color:{_MUTED};"
-            f"border:none;padding:6px 10px;font-size:12px;}}"
-        )
 
         for row, (label, count) in enumerate(sorted(summary.items(), key=lambda x: -x[1])):
             table.setItem(row, 0, QTableWidgetItem(label))
@@ -679,10 +562,10 @@ class AISortProgressDialog(QDialog):
         # Replace controls row with a single Close button
         row = QHBoxLayout()
         row.addStretch()
-        self._undo_btn = _btn("↶  Undo Sort", "#444", "#555")
+        self._undo_btn = _btn("Undo sort")
         self._undo_btn.setEnabled(bool(self._worker.moves))
         self._undo_btn.clicked.connect(self._undo)
-        close_btn = _btn("Close", _ACCENT, _ACCENT_HOVER)
+        close_btn = _btn("Close", primary=True)
         close_btn.clicked.connect(self.accept)
         row.addWidget(self._undo_btn)
         row.addWidget(close_btn)
