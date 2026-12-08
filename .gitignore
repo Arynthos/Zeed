@@ -7,7 +7,9 @@ zeed_env/
 # PyInstaller
 build/
 dist/
-*.spec
+
+# Exported AI models (regenerate with scripts/export_clip_onnx.py)
+models/
 
 # Local config
 *.json
