@@ -10,3 +10,5 @@ PyQt6_sip==13.11.0
 pywin32-ctypes==0.2.3
 onnxruntime==1.29.0
 numpy==2.4.6
+onnx==1.23.2
+onnxscript==0.7.2
