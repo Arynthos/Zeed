@@ -52,8 +52,8 @@ OTHERS_LABEL     = "Others"
 PEOPLE_LABEL     = "People"
 RARE_SUBFOLDER   = "Rare_or_Single_Person"
 IMAGE_EXT        = {".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".tiff"}
-# CLIP image-text cosine similarity typically lands around 0.20-0.35.
-DEFAULT_THRESHOLD = 0.22
+# CLIP image-text cosine similarity: ~0.20-0.25 for modest photos, up to ~0.35 for clear ones.
+DEFAULT_THRESHOLD = 0.18
 
 
 def folder_name(label: str) -> str:
@@ -336,7 +336,7 @@ class ClassifierWorker(QObject):
     source_folder   : str                  — folder containing images
     image_paths     : list[str]            — ordered list of absolute image paths
     labels          : list[str]            — category labels (e.g. ["People", "Pets"])
-    threshold       : float                — cosine similarity cutoff (default 0.22)
+    threshold       : float                — cosine similarity cutoff (default 0.18)
     enable_others   : bool                 — if False, below-threshold images are skipped
     people_n        : int                  — sub-bucket threshold (default 5)
     output_folder   : str | None           — override output root (default: AI_Sorted)
@@ -462,13 +462,13 @@ def undo_moves(moves: list[list[str]]) -> int:
             if os.path.exists(dest) and not os.path.exists(src):
                 shutil.move(dest, src)
                 restored += 1
-                for d in (Path(dest).parent, Path(dest).parent.parent):
-                    if d.name in (AI_SORT_FOLDER,):
-                        break
+                d = Path(dest).parent
+                while d != Path(src).parent:   # rmdir only succeeds on empty dirs
                     try:
-                        d.rmdir()   # only succeeds when empty
+                        d.rmdir()
                     except OSError:
-                        pass
+                        break
+                    d = d.parent
         except Exception:
             pass
     return restored

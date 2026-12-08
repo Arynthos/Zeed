@@ -29,7 +29,7 @@ pip install -r requirements.txt
 
 Or only export them: `python scripts/export_clip_onnx.py` (needs `open-clip-torch`).
 
-The default confidence threshold is **0.22**: CLIP image–text similarity is typically 0.20–0.35, so values much higher send most images to "Others".
+The default confidence threshold is **0.18**: CLIP image–text similarity is typically 0.20–0.35 (about 0.21–0.23 for modest photos), so values much higher send most images to "Others".
 
 ## 🛠️ Tech Stack
 
