@@ -15,6 +15,8 @@ After running this once, the main application only needs `onnxruntime` at runtim
 import sys
 from pathlib import Path
 
+sys.stdout.reconfigure(encoding="utf-8")  # Windows consoles default to cp1252
+
 OUTPUT_DIR = Path(__file__).resolve().parent.parent / "models" / "clip"
 
 def export():
@@ -30,7 +32,7 @@ def export():
 
     print("Loading CLIP ViT-B/32 weights from HuggingFace (one-time download ~350 MB)…")
     model, _, preprocess = open_clip.create_model_and_transforms(
-        "ViT-B-32", pretrained="openai"
+        "ViT-B-32-quickgelu", pretrained="openai"
     )
     model.eval()
 
@@ -81,8 +83,8 @@ def export():
     shutil.copy(Path(open_clip.__file__).parent / "bpe_simple_vocab_16e6.txt.gz", vocab_path)
 
     print("\n✓ Export complete!")
-    print(f"  {visual_path} ({visual_path.stat().st_size // 1_000_000} MB)")
-    print(f"  {text_path}   ({text_path.stat().st_size // 1_000_000} MB)")
+    print(f"  {visual_path} (+ .data weights)")
+    print(f"  {text_path}   (+ .data weights)")
     print(f"  {vocab_path}  ({vocab_path.stat().st_size // 1024} KB)")
 
 

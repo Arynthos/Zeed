@@ -6,6 +6,11 @@ import time
 from collections import deque
 from pathlib import Path
 
+try:  # must load before Qt: on Windows the reverse order breaks onnxruntime's DLL init
+    import onnxruntime  # noqa: F401
+except ImportError:
+    pass
+
 from PyQt6.QtCore import (
     QMutex, QMutexLocker, QObject, QSize, Qt, QThread, QTimer,
     pyqtSignal, pyqtSlot,
